@@ -1,6 +1,6 @@
 # agentinfo
 
-**`envinfo` for AI coding agents.** Unlike [envinfo](https://github.com/tabrindle/envinfo) (794★), which only reports agent version numbers, or health checks like ai-setup-doctor, agentinfo lists your MCP servers, hooks and plugins with secrets redacted automatically, ready to paste into an issue.
+**`envinfo` for AI coding agents.** Unlike [envinfo](https://github.com/tabrindle/envinfo), which covers OS, Node, browsers and npm packages and in recent versions prints only the **versions** of Claude Code, Codex, Cursor Agent and opencode, or health checks like ai-setup-doctor, agentinfo lists your MCP servers, hooks and plugins with secrets redacted automatically, ready to paste into an issue.
 
 One command prints a Markdown report of your agent setup: installed agents and their versions, MCP servers, hooks, plugins, settings and instruction files. Secrets, tokens,
 env values, home paths and your user name are redacted, so you can paste it straight into a GitHub issue.

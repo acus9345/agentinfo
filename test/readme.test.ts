@@ -21,3 +21,18 @@ describe("regression: README example is self-consistent", () => {
     expect(readme).not.toMatch(/\/tmp\/agentinfo-|alice/);
   });
 });
+
+describe("regression (second audit): the envinfo claim on line 3 matches the comparison table", () => {
+  const line3 = readme.split("\n")[2]!;
+  const row = readme.split("\n").find((l) => l.startsWith("| [`envinfo`]"))!;
+  it("has no star count", () => {
+    expect(line3).not.toMatch(/★|\bstars?\b/i);
+  });
+  it("names the same agents the table says envinfo prints versions for", () => {
+    const agents = /print (.+?) \*\*versions\*\*/.exec(row)?.[1];
+    expect(agents).toBe("Claude Code, Codex, Cursor Agent and opencode");
+    expect(line3).toContain(`**versions** of ${agents}`);
+    expect(line3).toContain("OS, Node, browsers and npm packages");
+    expect(row).toContain("OS, Node, browsers, npm packages");
+  });
+});
