@@ -182,7 +182,7 @@ class Ctx {
     try {
       return parseToml(readFileSync(file, "utf8"));
     } catch (e) {
-      this.warnings.push(`${file}: could not parse (${(e as Error).message})`);
+      this.warnings.push(`${file}: invalid TOML (${(e as Error).message}); its MCP servers and settings are not listed`);
       return undefined;
     }
   }

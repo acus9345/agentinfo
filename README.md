@@ -1,7 +1,8 @@
 # agentinfo
 
-**`envinfo` for AI coding agents.** One command prints a Markdown report of your agent setup: installed
-agents and their versions, MCP servers, hooks, plugins, settings and instruction files. Secrets, tokens,
+**`envinfo` for AI coding agents.** Unlike [envinfo](https://github.com/tabrindle/envinfo) (794★), which only reports agent version numbers, or health checks like ai-setup-doctor, agentinfo lists your MCP servers, hooks and plugins with secrets redacted automatically, ready to paste into an issue.
+
+One command prints a Markdown report of your agent setup: installed agents and their versions, MCP servers, hooks, plugins, settings and instruction files. Secrets, tokens,
 env values, home paths and your user name are redacted, so you can paste it straight into a GitHub issue.
 
 ```sh
@@ -30,7 +31,7 @@ at **maintainers** too: add `npx agentinfo --details` to your issue template.
 | Hooks | Claude Code (all settings scopes), Gemini, Qwen, Cursor `hooks.json`: event, matcher, handler, async |
 | Plugins | Claude Code `enabledPlugins` + `installed_plugins.json` (v1 and v2) with versions |
 | Instruction files | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor/rules/*`, Copilot instructions… **line counts only**, contents never printed |
-| Warnings | unreadable or invalid config files (useful by itself: a broken `settings.local.json` is a common cause of "my hook doesn't run") |
+| Warnings | unreadable or invalid config files, with the file name and (for TOML) the line; also printed on stderr (useful by itself: a broken `settings.local.json` is a common cause of "my hook doesn't run") |
 
 `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are honored and shown as `$CLAUDE_CONFIG_DIR/...`.
 
@@ -74,6 +75,7 @@ a JWT, a DB password, bearer headers, query tokens). None of them survive:
 | Claude Code | project | playwright | stdio | `npx @playwright/mcp@latest` | — |
 | Codex | user | slack | stdio | `npx -y slack-mcp --token <redacted>` | 1 env |
 | Codex | user | aws docs | http | `https://aws.example.com/mcp?<redacted>` | — |
+| Codex | user | aws-docs | unknown |  | 1 env |
 | Gemini CLI | user | maps | http | `https://maps.example.com/mcp` | 1 header |
 | Cursor | user | figma | sse | `https://figma.example.com/sse` | — |
 | Cursor | user | off (disabled) | stdio | `x` | — |
@@ -155,10 +157,11 @@ showing them to anyone.
 | | Scope | Output | Redaction |
 |---|---|---|---|
 | **agentinfo** | 12 agents/clients: versions, MCP, hooks, plugins, settings, instruction files | paste-ready Markdown / JSON | secrets, env values, query strings, home paths, user name |
-| [`envinfo`](https://github.com/tabrindle/envinfo) | OS, Node, browsers, npm packages | Markdown/JSON | none needed; knows nothing about agents |
+| [`envinfo`](https://github.com/tabrindle/envinfo) | OS, Node, browsers, npm packages; recent versions also print Claude Code, Codex, Cursor Agent and opencode **versions** | Markdown/JSON | none needed: no MCP servers, hooks, plugins or settings |
 | `claude doctor` / `/doctor` | Claude Code install health | terminal UI | not meant for sharing; Claude only |
 | `claude mcp list`, `codex mcp list` | one client's MCP servers | terminal text | prints commands and args as-is |
 | [ccli](https://github.com/jackchuka/ccli) | deep Claude Code inventory (skills, memory, usage) | terminal / JSON | masks MCP secrets; Claude only |
+| [ai-setup-doctor](https://www.npmjs.com/package/ai-setup-doctor), [setup-doctor](https://www.npmjs.com/package/setup-doctor) | **health check / score** of rules, MCP configs, secrets hygiene | findings, score, CI gate | flags hardcoded secrets rather than listing your setup |
 | [skopecreep](https://github.com/Gprad-Work/skopecreep), [`@vulnify/cli audit`](https://docs.vulnify.io/mcp/audit/) | **security audit** of agent configs (risky permissions, secrets at rest) | findings / score | masks secrets |
 | Copy-pasting config files | everything | whatever you paste | whatever you remember to delete |
 
@@ -172,7 +175,8 @@ looks the same for everyone.
   Desktop, JetBrains, Zed and Cline are not covered yet. PRs welcome.
 - Versions come from `<bin> --version`. A wrapper that prints nothing shows `?`.
 - The built-in TOML reader covers what Codex configs use (tables, dotted/quoted keys, inline tables, arrays,
-  multiline strings). It is not a full TOML 1.0 parser.
+  multiline strings). It is not a full TOML 1.0 parser, but it rejects malformed files (bad headers, unquoted strings,
+  unterminated strings/arrays) with a warning naming the file and line instead of guessing.
 - Redaction is pattern-based. An unusual secret in a non-secret-looking position (e.g. a positional CLI
   argument with no recognizable shape) can slip through. Review before posting.
 - Tested on Linux. Windows (`PATHEXT`, `C:\Users`) and macOS paths are unit-tested but not run on real machines.

@@ -46,3 +46,20 @@ describe("cli", () => {
     expect(run(["-C"], env).status).toBe(2);
   });
 });
+
+describe("regression: broken TOML via the CLI", () => {
+  it("warns on stderr naming the file, still prints the report, exit 0", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { write } = await import("./fixture.js");
+    const home = mkdtempSync(join(tmpdir(), "agentinfo-cli-t-"));
+    write(home, { ".codex/config.toml": "model = gpt-5\n" });
+    const proj = mkdtempSync(join(tmpdir(), "agentinfo-cli-p-"));
+    const r = spawnSync(process.execPath, [CLI, "--no-versions", "-C", proj], { encoding: "utf8", env: { PATH: "", HOME: home, USERPROFILE: home } });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/^agentinfo: warning: ~\/\.codex\/config\.toml: invalid TOML \(line 1: invalid value: gpt-5/m);
+    expect(r.stderr).not.toContain(home);
+    expect(r.stdout).toMatch(/### Agent environment/);
+    expect(r.stdout).toMatch(/invalid TOML/);
+  });
+});

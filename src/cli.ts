@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { AGENTS, collect, currentUser } from "./collect.js";
+import { redact } from "./redact.js";
 import { toJson, toMarkdown } from "./report.js";
 
 const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
@@ -89,6 +90,8 @@ async function main(): Promise<number> {
   const user = currentUser();
   const report = await collect({ cwd: o.cwd, versions: o.versions, ...(o.only ? { only: o.only } : {}), generator: "agentinfo" });
   const ctx = { home, cwd: o.cwd, ...(user ? { user } : {}) };
+  // warnings (e.g. a config file that failed to parse) also go to stderr, redacted like the report
+  for (const w of report.warnings) process.stderr.write(`agentinfo: warning: ${redact(w, { ...ctx, aliases: report.aliases })}\n`);
   process.stdout.write(o.json ? JSON.stringify(toJson(report, ctx), null, 2) + "\n" : toMarkdown(report, { ...ctx, details: o.details, version: VERSION }));
   return 0;
 }

@@ -34,6 +34,18 @@ export function parseJsonc(text: string): unknown {
   }
 }
 
+/** Thrown by parseToml for input it cannot read; `line` is 1-based. */
+export class TomlError extends Error {
+  constructor(message: string, readonly line?: number) {
+    super(line ? `line ${line}: ${message}` : message);
+    this.name = "TomlError";
+  }
+}
+
+const KEY_PART = String.raw`(?:"(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z0-9_-]+)`;
+const KEY_RE = new RegExp(String.raw`^\s*${KEY_PART}(?:\s*\.\s*${KEY_PART})*\s*$`);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}([Tt ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$|^\d{2}:\d{2}:\d{2}(\.\d+)?$/;
+
 export type TomlValue = string | number | boolean | TomlValue[] | { [k: string]: TomlValue };
 export type TomlTable = { [k: string]: TomlValue };
 
@@ -61,25 +73,41 @@ function parseValue(src: string): TomlValue {
   }
   if (s.startsWith('"')) {
     const m = /^"((?:[^"\\]|\\.)*)"/.exec(s);
+    if (!m) throw new TomlError("unterminated string");
+    if (s.slice(m[0].length).trim()) throw new TomlError(`unexpected text after string: ${s.slice(m[0].length).trim().slice(0, 20)}`);
     try {
       return m ? (JSON.parse(`"${m[1]!}"`) as string) : s;
     } catch {
       return m![1]!;
     }
   }
-  if (s.startsWith("'")) return s.slice(1, s.indexOf("'", 1));
+  if (s.startsWith("'")) {
+    const end = s.indexOf("'", 1);
+    if (end < 0) throw new TomlError("unterminated string");
+    if (s.slice(end + 1).trim()) throw new TomlError(`unexpected text after string: ${s.slice(end + 1).trim().slice(0, 20)}`);
+    return s.slice(1, end);
+  }
+  if (!s) throw new TomlError("missing value");
+  if (s.startsWith("[") && !s.endsWith("]")) throw new TomlError("unterminated array");
+  if (s.startsWith("{") && !s.endsWith("}")) throw new TomlError("unterminated inline table");
   if (s.startsWith("[")) return splitTop(s.slice(1, s.lastIndexOf("]"))).map(parseValue);
   if (s.startsWith("{")) {
     const t: TomlTable = {};
     for (const kv of splitTop(s.slice(1, s.lastIndexOf("}")))) {
       const eq = kv.indexOf("=");
-      if (eq > 0) setPath(t, splitKey(kv.slice(0, eq)), parseValue(kv.slice(eq + 1)));
+      if (eq <= 0 || !KEY_RE.test(kv.slice(0, eq))) throw new TomlError(`bad inline table entry: ${kv.trim().slice(0, 30)}`);
+      setPath(t, splitKey(kv.slice(0, eq)), parseValue(kv.slice(eq + 1)));
     }
     return t;
   }
   if (s === "true" || s === "false") return s === "true";
+  if (DATE_RE.test(s)) return s;
+  if (/^[+-]?(inf|nan)$/.test(s)) return Number(s.replace("inf", "Infinity").replace("nan", "NaN"));
   const num = Number(s.replace(/_/g, ""));
-  return Number.isNaN(num) ? s : num;
+  if (Number.isNaN(num) || !/^[+-]?(0x[0-9A-Fa-f_]+|0o[0-7_]+|0b[01_]+|[\d_]+(\.[\d_]+)?([eE][+-]?\d+)?)$/.test(s)) {
+    throw new TomlError(`invalid value: ${s.slice(0, 30)}${/^[A-Za-z]/.test(s) ? " (strings need quotes)" : ""}`);
+  }
+  return num;
 }
 
 /** Split on top-level commas (outside quotes / brackets). */
@@ -156,7 +184,9 @@ export function parseToml(text: string): TomlTable {
   for (let i = 0; i < lines.length; i++) {
     let line = stripComment(lines[i]!).trim();
     if (!line) continue;
+    const lineNo = i + 1;
     const h = /^\[\[?\s*(.+?)\s*\]\]?$/.exec(line);
+    if (line.startsWith("[") && (!h || !KEY_RE.test(h[1]!) || line.startsWith("[[") !== line.endsWith("]]"))) throw new TomlError(`bad table header: ${line.slice(0, 40)}`, lineNo);
     if (h) {
       const path = splitKey(h[1]!);
       const isArray = line.startsWith("[[");
@@ -177,18 +207,25 @@ export function parseToml(text: string): TomlTable {
       continue;
     }
     const eq = line.indexOf("=");
-    if (eq <= 0) continue;
+    if (eq <= 0 || !KEY_RE.test(line.slice(0, eq))) throw new TomlError(`expected key = value, got: ${line.slice(0, 40)}`, lineNo);
     let value = line.slice(eq + 1);
     const ml = /^\s*("""|''')/.exec(value);
     if (ml) {
       const fence = ml[1]!;
       const closed = () => value.trim().slice(3).includes(fence);
       while (!closed() && i + 1 < lines.length) value += "\n" + lines[++i]!;
+      if (!closed()) throw new TomlError("unterminated multi-line string", lineNo);
     } else {
       while (!balanced(value) && i + 1 < lines.length) value += "\n" + stripComment(lines[++i]!);
+      if (!balanced(value)) throw new TomlError("unterminated string or array", lineNo);
     }
     line = line.slice(0, eq);
-    setPath(table, splitKey(line), parseValue(value));
+    try {
+      setPath(table, splitKey(line), parseValue(value));
+    } catch (e) {
+      if (e instanceof TomlError && e.line === undefined) throw new TomlError(e.message, lineNo);
+      throw e;
+    }
   }
   return root;
 }

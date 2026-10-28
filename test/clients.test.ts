@@ -48,3 +48,17 @@ describe("aliases", () => {
     expect(JSON.stringify(toJson(r))).not.toContain(ch);
   });
 });
+
+describe("regression: broken TOML", () => {
+  it("a Codex config.toml that fails to parse is named in the report warnings, without crashing", async () => {
+    const base = mkdtempSync(join(tmpdir(), "agentinfo-t-"));
+    const home = join(base, "h");
+    write(home, { ".codex/config.toml": 'model = "o3"\n[mcp_servers.broken\ncommand = "x"\n', ".gemini/settings.json": JSON.stringify({ mcpServers: { ok: { command: "y" } } }) });
+    const r = await collect({ home, cwd: join(base, "p"), env: { PATH: "" }, platform: "linux", versions: false });
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/\.codex\/config\.toml: invalid TOML \(line 2: bad table header/);
+    expect(r.mcp.map((m) => m.name)).toEqual(["ok"]); // the rest of the report still works
+    const md = toMarkdown(r, { home });
+    expect(md).toMatch(/\*\*Warnings\*\*\n\n- ~\/\.codex\/config\.toml: invalid TOML \(line 2/);
+  });
+});
