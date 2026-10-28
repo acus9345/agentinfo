@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { AGENTS, collect, currentUser } from "./collect.js";
@@ -86,6 +86,9 @@ async function main(): Promise<number> {
   }
   if (o === "help") return (console.log(HELP), 0);
   if (o === "version") return (console.log(VERSION), 0);
+  const dir = statSync(o.cwd, { throwIfNoEntry: false });
+  if (!dir) return (console.error(`agentinfo: directory not found: ${o.cwd}`), 1);
+  if (!dir.isDirectory()) return (console.error(`agentinfo: not a directory: ${o.cwd}`), 1);
   const home = homedir();
   const user = currentUser();
   const report = await collect({ cwd: o.cwd, versions: o.versions, ...(o.only ? { only: o.only } : {}), generator: "agentinfo" });

@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fixture, SECRETS } from "./fixture.js";
@@ -44,6 +46,27 @@ describe("cli", () => {
     expect(a.stderr).toMatch(/unknown agent id/);
     expect(run(["--bogus"], env).status).toBe(2);
     expect(run(["-C"], env).status).toBe(2);
+  });
+});
+
+describe("regression: -C with a missing directory", () => {
+  beforeAll(() => {
+    execFileSync("npm", ["run", "build", "-s"], { cwd: join(__dirname, "..") });
+  });
+  it("prints a clear error to stderr and exits 1, with nothing on stdout", () => {
+    const env = { PATH: process.env.PATH ?? "", HOME: mkdtempSync(join(tmpdir(), "agentinfo-home-")) };
+    const missing = join(tmpdir(), "agentinfo-does-not-exist-" + process.pid);
+    for (const args of [["-C", missing], ["--cwd", missing], ["--json", "-C", missing]]) {
+      const r = run(args, env);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe("");
+      expect(r.stderr.trim()).toBe(`agentinfo: directory not found: ${missing}`);
+    }
+    const file = join(env.HOME, "a-file");
+    writeFileSync(file, "x");
+    const r = run(["-C", file], env);
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim()).toBe(`agentinfo: not a directory: ${file}`);
   });
 });
 
