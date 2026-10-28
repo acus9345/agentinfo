@@ -1,0 +1,50 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { collect } from "../src/collect.js";
+import { toMarkdown } from "../src/report.js";
+import { write } from "./fixture.js";
+
+describe("other clients", () => {
+  it("OpenCode (jsonc), Windsurf, Copilot, Qwen, Cursor hooks, CLAUDE_CONFIG_DIR, v1 plugins", async () => {
+    const base = mkdtempSync(join(tmpdir(), "agentinfo-c-"));
+    const home = join(base, "h");
+    const cwd = join(base, "p");
+    const alt = join(base, "alt-claude");
+    write(home, {
+      ".config/opencode/opencode.jsonc": `{ /* c */ "model": "anthropic/claude-sonnet-4", "mcp": { "fs": { "type": "local", "command": ["npx", "fs-mcp"], "enabled": false }, } }`,
+      ".codeium/windsurf/mcp_config.json": JSON.stringify({ mcpServers: { w: { serverUrl: "https://w.example/mcp" } } }),
+      ".copilot/mcp-config.json": JSON.stringify({ mcpServers: { gh: { type: "local", command: "gh-mcp", tools: ["*"] } } }),
+      ".qwen/settings.json": JSON.stringify({ mcpServers: { q: { command: "q" } }, hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "q-hook" }] }] } }),
+      ".cursor/hooks.json": JSON.stringify({ version: 1, hooks: { beforeShellExecution: [{ command: "./audit.sh" }] } }),
+    });
+    write(alt, {
+      "settings.json": JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } }),
+      "plugins/installed_plugins.json": JSON.stringify({ version: 1, plugins: { "p@m": { version: "0.1.0" } } }),
+    });
+    write(cwd, { "opencode.json": JSON.stringify({ mcp: { r: { type: "remote", url: "https://r.example/mcp" } } }) });
+    const r = await collect({ home, cwd, env: { PATH: "", CLAUDE_CONFIG_DIR: alt }, platform: "linux", versions: false });
+    expect(r.mcp.map((m) => `${m.client}:${m.scope}:${m.name}:${m.transport}${m.disabled ? ":off" : ""}`).sort()).toEqual([
+      "Copilot CLI:user:gh:stdio", "OpenCode:project:r:http", "OpenCode:user:fs:stdio:off", "Qwen Code:user:q:stdio", "Windsurf:user:w:http",
+    ]);
+    expect(r.hooks.map((h) => `${h.client}:${h.event}:${h.command}`).sort()).toEqual(["Claude Code:Stop:say done", "Cursor:beforeShellExecution:./audit.sh", "Qwen Code:PreToolUse:q-hook"]);
+    expect(r.plugins).toEqual([{ client: "Claude Code", name: "p", marketplace: "m", version: "0.1.0", scope: "user" }]);
+    expect(r.settings.find((s) => s.client === "OpenCode")?.model).toBe("anthropic/claude-sonnet-4");
+    expect(toMarkdown(r, { home, cwd })).not.toContain(base);
+  });
+});
+
+describe("aliases", () => {
+  it("CODEX_HOME / CLAUDE_CONFIG_DIR shown as $VAR, never in JSON", async () => {
+    const base = mkdtempSync(join(tmpdir(), "agentinfo-a-"));
+    const ch = join(base, "codex-home");
+    write(ch, { "config.toml": '[mcp_servers.x]\ncommand = "x"\n' });
+    const r = await collect({ home: join(base, "h"), cwd: join(base, "p"), env: { PATH: "", CODEX_HOME: ch }, platform: "linux", versions: false });
+    const md = toMarkdown(r, {});
+    expect(md).toMatch(/`\$CODEX_HOME\/config\.toml`/);
+    expect(md).not.toContain(ch);
+    const { toJson } = await import("../src/report.js");
+    expect(JSON.stringify(toJson(r))).not.toContain(ch);
+  });
+});

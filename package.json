@@ -1,0 +1,63 @@
+{
+  "name": "agentinfo",
+  "version": "0.1.0",
+  "description": "envinfo for AI coding agents: one command prints a redacted Markdown report of installed agents and versions, MCP servers, hooks, plugins and instruction files, ready to paste into a GitHub issue. No secrets, tokens, env values or home paths.",
+  "keywords": [
+    "envinfo",
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "cursor",
+    "mcp",
+    "bug-report",
+    "diagnostics",
+    "cli"
+  ],
+  "author": "acus9345",
+  "license": "MIT",
+  "homepage": "https://qlinter.org/more/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acus9345/agentinfo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/acus9345/agentinfo/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "agentinfo": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@vitest/coverage-v8": "^3.2.7",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^3.2.7"
+  }
+}
