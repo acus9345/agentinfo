@@ -88,7 +88,12 @@ export function fixture(): { home: string; cwd: string; bin: string } {
     ".cursor/rules/style.mdc": "x\n",
     ".cursor/rules/image.png": "binary",
   });
+  // fake agent binaries runnable on this host: a .cmd shim on Windows, an executable sh script elsewhere
   const fake = (name: string, out: string) => {
+    if (process.platform === "win32") {
+      writeFileSync(join(bin, `${name}.cmd`), `@echo ${out}\r\n`);
+      return;
+    }
     const p = join(bin, name);
     writeFileSync(p, `#!/bin/sh\necho "${out}"\n`);
     chmodSync(p, 0o755);

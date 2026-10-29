@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { collect, extractVersion, mcpFrom, which, type Probe } from "../src/collect.js";
+import { collect, defaultProbe, extractVersion, mcpFrom, which, type Probe } from "../src/collect.js";
 import { toJson, toMarkdown } from "../src/report.js";
 import { fixture, SECRETS } from "./fixture.js";
 import { join } from "node:path";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 
-const probe: Probe = async (bin) => {
-  const { execFileSync } = await import("node:child_process");
-  return execFileSync(bin, ["--version"], { encoding: "utf8" });
-};
+const probe: Probe = defaultProbe;
 
 async function setup(extra: Parameters<typeof collect>[0] = {}) {
   const f = fixture();
-  const r = await collect({ home: f.home, cwd: f.cwd, env: { PATH: f.bin, SHELL: "/bin/zsh", CLAUDECODE: "1" }, platform: "linux", probe, ...extra });
+  // host platform: the fixture's fake binaries are .cmd shims on Windows, sh scripts elsewhere
+  const r = await collect({ home: f.home, cwd: f.cwd, env: { PATH: f.bin, SHELL: "/bin/zsh", CLAUDECODE: "1" }, probe, ...extra });
   const ctx = { home: f.home, cwd: f.cwd, user: "alice" };
   return { f, r, md: toMarkdown(r, ctx), json: JSON.stringify(toJson(r, ctx)) };
 }
@@ -27,7 +26,7 @@ describe("collect", () => {
     expect(byId.cursor).toMatchObject({ name: "Cursor (agent CLI)" });
     expect(byId.cursor?.bin).toBeUndefined();
     expect(byId.aider).toBeUndefined(); // not executable, no config
-    expect(r.system).toMatchObject({ os: "linux", shell: "zsh", insideAgent: "Claude Code" });
+    expect(r.system).toMatchObject({ os: process.platform, shell: "zsh", insideAgent: "Claude Code" });
   });
   it("collects MCP servers across clients and scopes", async () => {
     const { r } = await setup();
@@ -123,14 +122,18 @@ describe("helpers", () => {
     expect(extractVersion(undefined)).toBeUndefined();
   });
   it("which honours PATHEXT on win32 and the exec bit on POSIX", () => {
-    const f = fixture();
-    writeFileSync(join(f.bin, "codex.cmd"), "@echo 1");
-    expect(which("codex", { PATH: f.bin, PATHEXT: ".EXE;.CMD" }, "win32")).toBe(join(f.bin, "codex.cmd"));
-    expect(which("claude", { PATH: f.bin }, "win32")).toBeUndefined(); // extensionless is not runnable on Windows
-    expect(which("aider", { PATH: f.bin }, "linux")).toBeUndefined();
-    expect(which("claude", { PATH: `/nope:${f.bin}` }, "linux")).toBe(join(f.bin, "claude"));
-    mkdirSync(join(f.bin, "dir.exe"));
-    expect(which("dir", { PATH: f.bin }, "win32")).toBeUndefined();
+    const bin = mkdtempSync(join(tmpdir(), "agentinfo-which-"));
+    writeFileSync(join(bin, "codex.cmd"), "@echo 1");
+    writeFileSync(join(bin, "claude"), "#!/bin/sh\n");
+    chmodSync(join(bin, "claude"), 0o755);
+    writeFileSync(join(bin, "aider"), "not executable");
+    expect(which("codex", { PATH: bin, PATHEXT: ".EXE;.CMD" }, "win32")).toBe(join(bin, "codex.cmd"));
+    expect(which("claude", { PATH: bin }, "win32")).toBeUndefined(); // extensionless is not runnable on Windows
+    mkdirSync(join(bin, "dir.exe"));
+    expect(which("dir", { PATH: bin }, "win32")).toBeUndefined();
+    if (process.platform === "win32") return; // Windows has no exec bit and ":" would split C:\ paths
+    expect(which("aider", { PATH: bin }, "linux")).toBeUndefined();
+    expect(which("claude", { PATH: `/nope:${bin}` }, "linux")).toBe(join(bin, "claude"));
   });
   it("mcpFrom shapes", () => {
     expect(mcpFrom("a", { type: "local", command: ["bunx", "x"], environment: { A: "1" } }, "OpenCode", "user", "f")).toMatchObject({ transport: "stdio", target: "bunx x", envCount: 1 });

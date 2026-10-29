@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fixture, SECRETS } from "./fixture.js";
 
@@ -12,9 +12,9 @@ describe("cli", () => {
   let f: ReturnType<typeof fixture>;
   let env: NodeJS.ProcessEnv;
   beforeAll(() => {
-    execFileSync("npm", ["run", "build", "-s"], { cwd: join(__dirname, "..") });
+    execFileSync(process.execPath, [join(__dirname, "..", "node_modules", "typescript", "bin", "tsc"), "-p", "tsconfig.build.json"], { cwd: join(__dirname, "..") });
     f = fixture();
-    env = { PATH: `${f.bin}:${process.env.PATH ?? ""}`, HOME: f.home, USERPROFILE: f.home };
+    env = { PATH: `${f.bin}${delimiter}${process.env.PATH ?? ""}`, HOME: f.home, USERPROFILE: f.home, ...(process.env.ComSpec ? { ComSpec: process.env.ComSpec } : {}) };
   });
   it("prints a redacted markdown report", () => {
     const r = run(["-C", f.cwd], env);
@@ -51,7 +51,7 @@ describe("cli", () => {
 
 describe("regression: -C with a missing directory", () => {
   beforeAll(() => {
-    execFileSync("npm", ["run", "build", "-s"], { cwd: join(__dirname, "..") });
+    execFileSync(process.execPath, [join(__dirname, "..", "node_modules", "typescript", "bin", "tsc"), "-p", "tsconfig.build.json"], { cwd: join(__dirname, "..") });
   });
   it("prints a clear error to stderr and exits 1, with nothing on stdout", () => {
     const env = { PATH: process.env.PATH ?? "", HOME: mkdtempSync(join(tmpdir(), "agentinfo-home-")) };
