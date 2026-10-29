@@ -129,8 +129,10 @@ export interface CollectOptions {
 
 export const defaultProbe: Probe = (bin, args) =>
   new Promise((resolve) => {
-    const win = process.platform === "win32" && /\.(cmd|bat)$/i.test(bin);
-    execFile(win ? `"${bin}"` : bin, args, { timeout: 8000, windowsHide: true, shell: win, env: { ...process.env, NO_COLOR: "1", CI: "1" } }, (err, stdout, stderr) => {
+    // .cmd/.bat shims need cmd.exe; building the line ourselves avoids Node's shell + args deprecation warning (DEP0190)
+    const shim = process.platform === "win32" && /\.(cmd|bat)$/i.test(bin);
+    const [file, argv] = shim ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `""${bin}" ${args.join(" ")}"`]] : [bin, args];
+    execFile(file, argv, { timeout: 8000, windowsHide: true, windowsVerbatimArguments: shim, env: { ...process.env, NO_COLOR: "1", CI: "1" } }, (err, stdout, stderr) => {
       const out = `${stdout}\n${stderr}`.trim();
       resolve(err && !out ? undefined : out);
     });
@@ -164,6 +166,8 @@ export function which(bin: string, env: NodeJS.ProcessEnv, platform: NodeJS.Plat
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
 const asStr = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+/** Forward slashes, so reports read the same on every OS (redaction matches both forms). */
+const slash = (p: string) => p.replace(/\\/g, "/");
 
 class Ctx {
   warnings: string[] = [];
@@ -173,7 +177,7 @@ class Ctx {
     try {
       return parseJsonc(readFileSync(file, "utf8"));
     } catch (e) {
-      this.warnings.push(`${file}: invalid JSON (${(e as Error).message.split("\n")[0]})`);
+      this.warnings.push(`${slash(file)}: invalid JSON (${(e as Error).message.split("\n")[0]})`);
       return undefined;
     }
   }
@@ -182,7 +186,7 @@ class Ctx {
     try {
       return parseToml(readFileSync(file, "utf8"));
     } catch (e) {
-      this.warnings.push(`${file}: invalid TOML (${(e as Error).message}); its MCP servers and settings are not listed`);
+      this.warnings.push(`${slash(file)}: invalid TOML (${(e as Error).message}); its MCP servers and settings are not listed`);
       return undefined;
     }
   }
