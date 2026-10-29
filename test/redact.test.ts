@@ -53,3 +53,11 @@ describe("redact: adjacent matches", () => {
     expect(redact("sk-ant-api03-AbCdEfGhIjKlMnOpQrStghp_aBcDeFgHiJkLmNoPqRsTuVwX")).toBe("<redacted>");
   });
 });
+
+describe("regression: Windows alias paths written with forward slashes", () => {
+  it("an alias given as D:\\ is also replaced in its D:/ form", () => {
+    const aliases = { "D:\\tools\\codex-home": "$CODEX_HOME" };
+    expect(redact("D:/tools/codex-home/config.toml: invalid TOML", { aliases })).toBe("$CODEX_HOME/config.toml: invalid TOML");
+    expect(redact("d:\\tools\\codex-home\\config.toml", { aliases })).toBe("$CODEX_HOME\\config.toml");
+  });
+});

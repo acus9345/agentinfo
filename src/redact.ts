@@ -71,7 +71,11 @@ export function redact(input: string, ctx: RedactContext = {}): string {
   s = s.replace(/(?<![A-Za-z0-9/_.-])[A-Za-z0-9+/_-]{40,}={0,2}(?![A-Za-z0-9/_.-])/g, (b) => (/\d/.test(b) && /[a-z]/.test(b) && /[A-Z]/.test(b) ? REDACTED : b));
   // paths
   for (const [p, label] of Object.entries(ctx.aliases ?? {}).sort((a, b) => b[0].length - a[0].length)) {
-    if (p.length > 1) s = s.replace(new RegExp(`${escapeRe(p)}${HOME_END}`, /^[A-Za-z]:/.test(p) ? "gi" : "g"), label);
+    if (p.length <= 1) continue;
+    const flags = /^[A-Za-z]:/.test(p) ? "gi" : "g";
+    s = s.replace(new RegExp(`${escapeRe(p)}${HOME_END}`, flags), label);
+    const fwd = p.replace(/\\/g, "/");
+    if (fwd !== p) s = s.replace(new RegExp(`${escapeRe(fwd)}${HOME_END}`, flags), label);
   }
   if (ctx.cwd && ctx.cwd.length > 1) s = s.replace(new RegExp(`${escapeRe(ctx.cwd)}(?=$|[\\\\/"'\\s])`, "g"), ".");
   if (ctx.home && ctx.home.length > 1) {

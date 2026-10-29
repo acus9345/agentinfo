@@ -18,6 +18,8 @@ export function toMarkdown(r: Report, opts: RenderOptions = {}): string {
   const o: RenderOptions = { ...opts, aliases: { ...r.aliases, ...opts.aliases } };
   const c = (s: string | undefined, max?: number) => (s ? cell(s, o, max) : "");
   const code = (s: string | undefined, max?: number) => (s ? `\`${c(s, max)}\`` : "");
+  // file paths: redact first (aliases and home match the native form), then show forward slashes on every OS
+  const path = (s: string | undefined, max?: number) => (s ? code(redact(s, o).replace(/\\/g, "/"), max) : "");
   const L: string[] = [];
   L.push(`<!-- ${r.generator}${o.version ? ` ${o.version}` : ""}: redacted report (no secrets, tokens, env values or home paths). Review before posting. -->`);
   if (o.details) L.push("<details><summary>Agent environment</summary>", "");
@@ -31,11 +33,11 @@ export function toMarkdown(r: Report, opts: RenderOptions = {}): string {
   L.push(`**System:** ${sys.join(" · ")}`, "");
 
   L.push("**Agents**", "");
-  L.push(...table(["Agent", "Version", "Binary", "Config dir"], r.agents.map((a) => [a.name, a.version ?? (a.bin ? "?" : "—"), a.bin ? code(a.bin, 60) : "not on PATH", a.configDir ? code(a.configDir) : "—"])));
+  L.push(...table(["Agent", "Version", "Binary", "Config dir"], r.agents.map((a) => [a.name, a.version ?? (a.bin ? "?" : "—"), a.bin ? path(a.bin, 60) : "not on PATH", a.configDir ? path(a.configDir) : "—"])));
   L.push("");
   if (r.settings.length) {
     L.push("**Settings files**", "");
-    L.push(...table(["Client", "Scope", "File", "Model", "Notes"], r.settings.map((x) => [x.client, x.scope, code(x.file, 60), c(x.model), c(x.extra)])));
+    L.push(...table(["Client", "Scope", "File", "Model", "Notes"], r.settings.map((x) => [x.client, x.scope, path(x.file, 60), c(x.model), c(x.extra)])));
     L.push("");
   }
   L.push(`**MCP servers (${r.mcp.length})**`, "");
@@ -53,7 +55,7 @@ export function toMarkdown(r: Report, opts: RenderOptions = {}): string {
   L.push(...table(["Client", "Plugin", "Marketplace", "Version", "Enabled"], r.plugins.map((p) => [p.client, c(p.name), c(p.marketplace), c(p.version), p.enabled === undefined ? "?" : p.enabled ? "yes" : "no"])));
   L.push("");
   L.push("**Instruction files**", "");
-  L.push(...table(["File", "Scope", "Lines"], r.instructions.map((f) => [code(f.file), f.scope, String(f.lines)])));
+  L.push(...table(["File", "Scope", "Lines"], r.instructions.map((f) => [path(f.file), f.scope, String(f.lines)])));
   if (r.warnings.length) {
     L.push("", "**Warnings**", "");
     for (const w of r.warnings) L.push(`- ${c(w, 200)}`);
