@@ -63,7 +63,7 @@ export function redact(input: string, ctx: RedactContext = {}): string {
   s = s.replace(/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/g, `$1 ${REDACTED}`);
   // --api-key X, --token=X, -H "Authorization: x"
   s = s.replace(/(--?[A-Za-z0-9-]*(?:token|secret|passw(?:or)?d|api-?key|apikey|auth|credential|key)[A-Za-z0-9-]*)(=|\s+)("[^"]*"|'[^']*'|\S+)/gi, `$1$2${REDACTED}`);
-  s = s.replace(/((?:authorization|x-api-key|api-key|cookie)\s*:\s*)("[^"]*"|'[^']*'|[^\s"',}]+(?:\s+[^\s"',}]+)?)/gi, `$1${REDACTED}`);
+  s = s.replace(/((?:proxy-authorization|authorization|x-api-key|x-auth-token|api-key|set-cookie|cookie)\s*:\s*)("[^"]*"|'[^']*'|[^\s"',}]+(?:\s+[^\s"',}]+)?)/gi, `$1${REDACTED}`);
   // NAME=value where NAME looks secret, or any env assignment prefix (FOO=bar cmd)
   s = s.replace(/\b([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|'[^']*'|[^\s;&|]+)/g, (all, k: string) => (isSecretName(k) || /^[A-Z][A-Z0-9_]*$/.test(k) ? `${k}=${REDACTED}` : all));
   // long high-entropy blobs
@@ -77,7 +77,12 @@ export function redact(input: string, ctx: RedactContext = {}): string {
     const fwd = p.replace(/\\/g, "/");
     if (fwd !== p) s = s.replace(new RegExp(`${escapeRe(fwd)}${HOME_END}`, flags), label);
   }
-  if (ctx.cwd && ctx.cwd.length > 1) s = s.replace(new RegExp(`${escapeRe(ctx.cwd)}(?=$|[\\\\/"'\\s])`, "g"), ".");
+  if (ctx.cwd && ctx.cwd.length > 1) {
+    const cwdFlags = /^[A-Za-z]:/.test(ctx.cwd) ? "gi" : "g";
+    s = s.replace(new RegExp(`${escapeRe(ctx.cwd)}${HOME_END}`, cwdFlags), ".");
+    const fwdCwd = ctx.cwd.replace(/\\/g, "/");
+    if (fwdCwd !== ctx.cwd) s = s.replace(new RegExp(`${escapeRe(fwdCwd)}${HOME_END}`, cwdFlags), ".");
+  }
   if (ctx.home && ctx.home.length > 1) {
     s = s.replace(new RegExp(`${escapeRe(ctx.home)}${HOME_END}`, ctx.home.match(/^[A-Za-z]:/) ? "gi" : "g"), "~");
     const fwd = ctx.home.replace(/\\/g, "/");

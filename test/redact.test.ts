@@ -61,3 +61,17 @@ describe("regression: Windows alias paths written with forward slashes", () => {
     expect(redact("d:\\tools\\codex-home\\config.toml", { aliases })).toBe("$CODEX_HOME\\config.toml");
   });
 });
+
+describe("redact: cwd normalization and additional auth headers", () => {
+  it("redacts Windows cwd with forward slashes and case-insensitive drive letters", () => {
+    const ctx = { cwd: "C:\\Users\\Alice\\repo", home: "C:\\Users\\Alice" };
+    expect(redact("c:/users/alice/repo/src/index.ts: error", ctx)).toBe("./src/index.ts: error");
+    expect(redact("cwd=C:\\Users\\Alice\\repo, ok", ctx)).toBe("cwd=., ok");
+  });
+
+  it("redacts x-auth-token, proxy-authorization, and set-cookie headers", () => {
+    expect(redact("curl -H 'x-auth-token: secret123'")).toBe("curl -H 'x-auth-token: <redacted>'");
+    expect(redact("Proxy-Authorization: Basic dXNlcjpwYXNz")).toBe("Proxy-Authorization: <redacted>");
+    expect(redact("Set-Cookie: session=abcdef123456")).toBe("Set-Cookie: <redacted>");
+  });
+});
