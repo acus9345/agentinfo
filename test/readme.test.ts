@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const readme = readFileSync(join(__dirname, "..", "README.md"), "utf8");
+const readme = readFileSync(join(__dirname, "..", "README.md"), "utf8").replace(/\r\n/g, "\n"); // CRLF checkouts on Windows
 
 describe("regression: README example is self-consistent", () => {
   it("every '**Section (N)**' header in the example is followed by exactly N table rows", () => {
