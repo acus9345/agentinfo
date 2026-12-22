@@ -1,5 +1,5 @@
 {
-  "name": "agentinfo",
+  "name": "@acus9345/agentinfo",
   "version": "0.1.0",
   "description": "envinfo for AI coding agents: one command prints a redacted Markdown report of installed agents and versions, MCP servers, hooks, plugins and instruction files, ready to paste into a GitHub issue. No secrets, tokens, env values or home paths.",
   "keywords": [

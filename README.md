@@ -6,8 +6,8 @@ One command prints a Markdown report of your agent setup: installed agents and t
 env values, home paths and your user name are redacted, so you can paste it straight into a GitHub issue.
 
 ```sh
-npx agentinfo            # Markdown to stdout
-npx agentinfo --details | pbcopy   # collapsible block for an issue
+npx @acus9345/agentinfo            # Markdown to stdout
+npx @acus9345/agentinfo --details | pbcopy   # collapsible block for an issue
 ```
 
 ## Why
@@ -19,7 +19,7 @@ copy-pasting them. Those files are full of API keys, bearer headers, database UR
 either leak secrets or give up and file "doesn't work".
 
 `envinfo` solved this for Node/browser versions years ago. `agentinfo` does the same for agents. It is aimed
-at **maintainers** too: add `npx agentinfo --details` to your issue template.
+at **maintainers** too: add `npx @acus9345/agentinfo --details` to your issue template.
 
 ## What it reports
 
