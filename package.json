@@ -34,7 +34,7 @@
     }
   },
   "bin": {
-    "agentinfo": "./dist/cli.js"
+    "agentinfo": "dist/cli.js"
   },
   "files": [
     "dist",
