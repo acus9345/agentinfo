@@ -169,20 +169,32 @@ const asStr = (v: unknown): string | undefined => (typeof v === "string" ? v : u
 /** Forward slashes, so reports read the same on every OS (redaction matches both forms). */
 const slash = (p: string) => p.replace(/\\/g, "/");
 
+/** V8 quotes the text around the error, which may be a secret: `Unexpected token 'x', ..."KEY": xyz"... is not valid JSON`. */
+function jsonErrorMessage(e: Error): string {
+  return e.message.replace(/, (?:\.\.\.)?"[\s\S]*$/, "").split("\n")[0]!;
+}
+
 class Ctx {
   warnings: string[] = [];
+  private readonly seen = new Set<string>();
   constructor(readonly home: string, readonly cwd: string) {}
+  /** False the second time: in the home directory, user and project config are the same files. */
+  private first(file: string): boolean {
+    if (this.seen.has(file)) return false;
+    this.seen.add(file);
+    return existsSync(file);
+  }
   read(file: string): unknown {
-    if (!existsSync(file)) return undefined;
+    if (!this.first(file)) return undefined;
     try {
       return parseJsonc(readFileSync(file, "utf8"));
     } catch (e) {
-      this.warnings.push(`${slash(file)}: invalid JSON (${(e as Error).message.split("\n")[0]})`);
+      this.warnings.push(`${slash(file)}: invalid JSON (${jsonErrorMessage(e as Error)})`);
       return undefined;
     }
   }
   toml(file: string): TomlTable | undefined {
-    if (!existsSync(file)) return undefined;
+    if (!this.first(file)) return undefined;
     try {
       return parseToml(readFileSync(file, "utf8"));
     } catch (e) {
@@ -194,6 +206,12 @@ class Ctx {
 
 function count(v: unknown): number {
   return isObj(v) ? Object.keys(v).length : Array.isArray(v) ? v.length : 0;
+}
+
+/** Quotes an argument with spaces, so it reads (and is redacted) as one value. */
+function quoteArg(arg: string): string {
+  if (!/\s/.test(arg)) return arg;
+  return arg.includes('"') && !arg.includes("'") ? `'${arg}'` : `"${arg.replace(/"/g, '\\"')}"`;
 }
 
 /** Normalise the many MCP server shapes (Claude/Cursor/Gemini/VS Code/Windsurf/OpenCode/Codex). */
@@ -208,7 +226,7 @@ export function mcpFrom(name: string, raw: unknown, client: string, scope: strin
   if (t === "sse" || (!t && url && !command.length && /\/sse\/?(\?|$)/.test(url))) transport = "sse";
   else if (url && !command.length) transport = "http";
   else if (command.length) transport = "stdio";
-  const target = transport === "stdio" ? command.join(" ") : url ?? "";
+  const target = transport === "stdio" ? command.map(quoteArg).join(" ") : url ?? "";
   return {
     client, scope, name, transport, target,
     envCount: count(r.env) + count(r.environment) + count(r.env_vars),
@@ -383,10 +401,10 @@ function collectJsonClients(c: Ctx, r: Report): void {
     const j = c.read(f);
     if (isObj(j)) r.hooks.push(...hooksFrom(j.hooks, "Cursor", scope, f));
   }
-  for (const f of [join(c.home, ".config", "opencode", "opencode.json"), join(c.home, ".config", "opencode", "opencode.jsonc"), join(c.cwd, "opencode.json"), join(c.cwd, "opencode.jsonc")]) {
+  for (const [scope, dir] of [["user", join(c.home, ".config", "opencode")], ["project", c.cwd]] as const) for (const name of ["opencode.json", "opencode.jsonc"]) {
+    const f = join(dir, name);
     const j = c.read(f);
     if (!isObj(j)) continue;
-    const scope = f.startsWith(c.cwd) ? "project" : "user";
     mcpMap(j.mcp, "OpenCode", scope, f, r.mcp);
     const model = settingsModel(j);
     if (model) r.settings.push({ client: "OpenCode", scope, file: f, model });

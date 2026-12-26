@@ -25,8 +25,25 @@ describe("redact", () => {
     ["blob Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MEFCQ0RFRkdISUpLTE1OT1A", "blob <redacted>"],
     ["-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----", "<redacted>"],
     ["path/to/some_really_long_but_harmless_file_name_component.ts", "path/to/some_really_long_but_harmless_file_name_component.ts"],
+    ['run x --config {"apiKey":"s3cr3t","b":1}', 'run x --config {"apiKey":<redacted>,"b":1}'],
+    [String.raw`--config "{\"figmaApiKey\": \"s3cr3t\"}"`, String.raw`--config "{\"figmaApiKey\": <redacted>}"`],
+    ["mcp-remote https://x.dev --header X-Figma-Token: s3cr3t", "mcp-remote https://x.dev --header X-Figma-Token: <redacted>"],
+    ['$env:FOO = "s3cr3t"; node x', "$env:FOO = <redacted>; node x"],
+    ["config:apiKey=s3cr3t", "config:apiKey=<redacted>"],
+    ["Endpoint=x;AccountKey=s3cr3t", "Endpoint=x;AccountKey=<redacted>"],
+    ["curl -u bob:s3cr3t https://x.dev", "curl -u <redacted> https://x.dev"],
+    ["postgres://u:p@s3cr3t@db:5432/app", "postgres://db:5432/app"],
+    ["postgres://u:p/s3cr3t@db:5432/app", "postgres://db:5432/app"],
+    ["https://mcp.zapier.com/api/mcp/s/MWE0Nzk1ZDctNGI2ZC00OTI5==/mcp", "https://mcp.zapier.com/api/mcp/s/<redacted>/mcp"],
+    ["x figd_abcdefghijklmnopqrstuvwxyz gsk_abcdefghijklmnopqrstuvwxyz", "x <redacted> <redacted>"],
+    ["npm run auth:check http://localhost:3000/@scope/pkg [::1]:80 a:b", "npm run auth:check http://localhost:3000/@scope/pkg [::1]:80 a:b"],
   ])("%s", (a, b) => {
     expect(redact(a)).toBe(b);
+  });
+  it("replaces user names with accents, and Windows profile paths in any form", () => {
+    expect(redact("owner josé, not joséphine", { user: "josé" })).toBe("owner <user>, not joséphine");
+    expect(redact("c:\\users\\carol\\x")).toBe("c:\\users\\<user>\\x");
+    expect(redact("C:\\\\Users\\\\carol\\\\x")).toBe("C:\\\\Users\\\\<user>\\\\x");
   });
   it("replaces home, cwd and user", () => {
     const ctx = { home: "/home/alice", cwd: "/home/alice/code/app", user: "alice" };

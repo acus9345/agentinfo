@@ -49,6 +49,38 @@ describe("aliases", () => {
   });
 });
 
+describe("config files", () => {
+  const setup = (files: Record<string, string>) => {
+    const base = mkdtempSync(join(tmpdir(), "agentinfo-f-"));
+    write(base, files);
+    return (cwd: string) => collect({ home: join(base, "h"), cwd: join(base, cwd), env: { PATH: "" }, platform: "linux", versions: false });
+  };
+  it("never quotes a secret from a file that fails to parse", async () => {
+    const r = await setup({
+      "h/.gemini/settings.json": '{"mcpServers":{"a":{"env":{"FOO": s3cr3t}}}}',
+      "h/.codex/config.toml": "[mcp_servers.a.env]\nFOO = s3cr3t\n",
+      "p/.codex/config.toml": "api_token = s3cr3t\n",
+    })("p");
+    expect(r.warnings).toHaveLength(3);
+    expect(toMarkdown(r)).not.toMatch(/s3c/);
+  });
+  it("reads Codex hooks from nested arrays of tables", async () => {
+    const r = await setup({
+      "h/.codex/config.toml": '[[hooks.PreToolUse]]\nmatcher = "Bash"\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "a"\n[[hooks.PreToolUse]]\n[[hooks.PreToolUse.hooks]]\ncommand = "b"\n',
+    })("p");
+    expect(r.hooks.map((h) => `${h.event}:${h.matcher}:${h.command}`)).toEqual(["PreToolUse:Bash:a", "PreToolUse::b"]);
+  });
+  it("lists nothing twice when run in the home directory", async () => {
+    const r = await setup({
+      "h/.claude/settings.json": JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "say" }] }] } }),
+      "h/.cursor/mcp.json": JSON.stringify({ mcpServers: { a: { command: "a" } } }),
+      "h/.config/opencode/opencode.json": JSON.stringify({ mcp: { z: { type: "local", command: ["z"] } } }),
+    })("h");
+    expect(r.hooks.map((h) => h.scope)).toEqual(["user"]);
+    expect(r.mcp.map((m) => `${m.scope}:${m.name}`)).toEqual(["user:a", "user:z"]);
+  });
+});
+
 describe("regression: broken TOML", () => {
   it("a Codex config.toml that fails to parse is named in the report warnings, without crashing", async () => {
     const base = mkdtempSync(join(tmpdir(), "agentinfo-t-"));

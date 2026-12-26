@@ -135,6 +135,12 @@ describe("helpers", () => {
     expect(which("aider", { PATH: bin }, "linux")).toBeUndefined();
     expect(which("claude", { PATH: `/nope:${bin}` }, "linux")).toBe(join(bin, "claude"));
   });
+  it("quotes arguments with spaces, so a secret is redacted as a whole", async () => {
+    const m = mcpFrom("a", { command: "x", args: ["--password", "two s3cr3t words", "--config", '{"apiKey": "s3cr3t"}'] }, "C", "u", "f");
+    expect(m.target).toBe(`x --password "two s3cr3t words" --config '{"apiKey": "s3cr3t"}'`);
+    const { r } = await setup();
+    expect(toMarkdown({ ...r, mcp: [m] })).not.toContain("s3cr3t");
+  });
   it("mcpFrom shapes", () => {
     expect(mcpFrom("a", { type: "local", command: ["bunx", "x"], environment: { A: "1" } }, "OpenCode", "user", "f")).toMatchObject({ transport: "stdio", target: "bunx x", envCount: 1 });
     expect(mcpFrom("b", { type: "remote", url: "https://x/mcp" }, "OpenCode", "user", "f")).toMatchObject({ transport: "http" });

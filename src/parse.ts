@@ -1,3 +1,5 @@
+import { isSecretName } from "./redact.js";
+
 /** Tolerant parsers for the config formats agents use: JSON, JSONC (comments, trailing commas) and a TOML subset. */
 
 export function stripJsonc(text: string): string {
@@ -180,6 +182,10 @@ function balanced(s: string): boolean {
 export function parseToml(text: string): TomlTable {
   const root: TomlTable = {};
   let table = root;
+  let tablePath: string[] = [];
+  // Error messages end up in public reports: leave out the text of values that may be secret.
+  const describe = (message: string, key: string[] = []) =>
+    [...tablePath, ...key].some((k) => isSecretName(k) || /^(?:env|environment|env_vars|(?:env_)?(?:http_)?headers)$/i.test(k)) ? message.replace(/: .*$/s, "") : message;
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     let line = stripComment(lines[i]!).trim();
@@ -198,16 +204,19 @@ export function parseToml(text: string): TomlTable {
           (arr as TomlValue[]).push(t);
           cur = t;
         } else {
-          const next = cur[p];
-          if (!next || typeof next !== "object" || Array.isArray(next)) cur[p] = {};
-          cur = cur[p] as TomlTable;
+          let next = cur[p];
+          // [[a]] then [a.b] or [[a.b]]: the last element of a
+          if (Array.isArray(next)) next = next[next.length - 1];
+          if (!next || typeof next !== "object" || Array.isArray(next)) next = cur[p] = {};
+          cur = next;
         }
       }
       table = cur;
+      tablePath = path;
       continue;
     }
     const eq = line.indexOf("=");
-    if (eq <= 0 || !KEY_RE.test(line.slice(0, eq))) throw new TomlError(`expected key = value, got: ${line.slice(0, 40)}`, lineNo);
+    if (eq <= 0 || !KEY_RE.test(line.slice(0, eq))) throw new TomlError(describe(`expected key = value, got: ${line.slice(0, 40)}`), lineNo);
     let value = line.slice(eq + 1);
     const ml = /^\s*("""|''')/.exec(value);
     if (ml) {
@@ -223,7 +232,7 @@ export function parseToml(text: string): TomlTable {
     try {
       setPath(table, splitKey(line), parseValue(value));
     } catch (e) {
-      if (e instanceof TomlError && e.line === undefined) throw new TomlError(e.message, lineNo);
+      if (e instanceof TomlError && e.line === undefined) throw new TomlError(describe(e.message, splitKey(line)), lineNo);
       throw e;
     }
   }

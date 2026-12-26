@@ -117,10 +117,10 @@ a JWT, a DB password, bearer headers, query tokens). None of them survive:
 Everything printed (Markdown **and** `--json`) goes through one redactor, and only the fields listed above are
 read. It removes:
 
-- known token shapes: `sk-…`, `ghp_`/`github_pat_`, `glpat-`, `xox?-`, `AKIA…`, `AIza…`, `ya29.`, `npm_`, Stripe, `hf_`, Notion, Linear, JWTs, PEM keys
+- known token shapes: `sk-…`, `ghp_`/`github_pat_`, `glpat-`, `xox?-`, `AKIA…`, `AIza…`, `ya29.`, `npm_`, Stripe, `hf_`, Notion, Linear, Groq, Figma and others, JWTs, PEM keys
 - env values (`FOO=bar cmd`, MCP `env`/`environment` blocks are only counted)
 - URL credentials (`postgres://user:pw@host`) and **all** query strings, long opaque URL path segments (webhook secrets)
-- auth headers (`Authorization`, `x-api-key`, `Cookie`), `Bearer …`, and values of `--token`/`--api-key`/`--password`-style flags
+- auth headers (`Authorization`, `x-api-key`, `X-…-Token`, `Cookie`), `Bearer …`, `"apiKey": "…"` in JSON arguments, `curl -u`, and values of `--token`/`--api-key`/`--password`-style flags
 - long hex strings and mixed-case base64 blobs
 - your project path (`.`), home directory (`~`), `/home/<user>`, `/Users/<user>`, `C:\Users\<user>`, and your user name anywhere
 
