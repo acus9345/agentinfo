@@ -40,7 +40,7 @@ at **maintainers** too: add `npx @acus9345/agentinfo --details` to your issue te
 Real output from the test fixture. The fixture plants 12 secrets (Anthropic/GitHub/Slack/AWS/Google/npm keys,
 a JWT, a DB password, bearer headers, query tokens). None of them survive:
 
-<!-- agentinfo 0.1.0: redacted report (no secrets, tokens, env values or home paths). Review before posting. -->
+<!-- agentinfo 0.1.1: redacted report (no secrets, tokens, env values or home paths). Review before posting. -->
 <details><summary>Agent environment</summary>
 
 ### Agent environment
